@@ -1,0 +1,4 @@
+dist/
+shots/
+.DS_Store
+*.zip

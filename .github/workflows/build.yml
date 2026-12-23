@@ -1,0 +1,84 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...
+        working-directory: agent
+        env: { BURROW_LIVE: "1", BURROW_HEADLESS: "1" }
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: ./mac/build.sh universal
+      - run: |
+          app="dist/Burrow Olympus.app/Contents/MacOS/Burrow"
+          "$app" --self-test
+          "$app" --live-test
+          mkdir shots
+          BURROW_LANG=en "$app" --shot shots/mac.png
+          BURROW_LANG=he "$app" --shot shots/mac-he.png
+          BURROW_LANG=he BURROW_THEME=dark "$app" --shot shots/mac-he-dark.png
+      - run: go test ./...
+        working-directory: agent
+        env: { BURROW_LIVE: "1", BURROW_HEADLESS: "1" }
+      - run: ditto -c -k --keepParent "dist/Burrow Olympus.app" Burrow-Olympus-mac.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: Burrow-Olympus-mac.zip }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-shots, path: shots }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: ./windows/build.ps1
+      - run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          function Run($what, $file) {
+            $p = Start-Process dist\windows\BurrowOlympus.exe -ArgumentList $what, $file -Wait -PassThru
+            $text = if ($what -eq '--shot') { "$file.txt" } else { $file }
+            Get-Content $text; Remove-Item $text
+            if ($p.ExitCode -ne 0) { exit 1 }
+          }
+          Run --self-test "$pwd\self.txt"
+          Run --live-test "$pwd\live.txt"
+          $env:BURROW_LANG = 'en'; Run --shot "$pwd\shots\windows.png"
+          $env:BURROW_LANG = 'he'; Run --shot "$pwd\shots\windows-he.png"
+          $env:BURROW_THEME = 'dark'; Run --shot "$pwd\shots\windows-he-dark.png"
+      - run: go test ./...
+        working-directory: agent
+        env: { BURROW_LIVE: "1", BURROW_HEADLESS: "1" }
+      - run: Compress-Archive dist\windows\* Burrow-Olympus-windows.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: Burrow-Olympus-windows.zip }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-shots, path: shots }
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, mac, windows]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "{mac,windows}", merge-multiple: true }
+      - run: sha256sum Burrow-Olympus-*.zip > SHA256SUMS.txt && gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes Burrow-Olympus-*.zip SHA256SUMS.txt
+        env: { GH_TOKEN: "${{ github.token }}" }
