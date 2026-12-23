@@ -17,6 +17,7 @@ private func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
     return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? rgb(dark) : rgb(light) })
 }
 private let ocean = dynamic(0x036056, 0x2FBFA9)
+private let deep = Color(red: 0.01, green: 0.42, blue: 0.38)
 private let ink = dynamic(0x0F2E33, 0xE6F1EF)
 private let canvas = dynamic(0xF2F7F6, 0x0E1B1F)
 private let card = dynamic(0xFFFFFF, 0x17282D)
@@ -306,7 +307,7 @@ private struct ProfileCard: View {
     private var state: ProfileState { desk.states[p.id] ?? .fresh }
     private var canOpen: Bool { desk.session == nil && (state == .ready || state == .fresh) }
     private var chip: (String, Color) {
-        if mine { return desk.closing ? (t("Closing", "נסגר"), amber) : (t("Open", "פתוח"), ocean) }
+        if mine { return desk.closing ? (t("Closing", "נסגר"), amber) : (t("Open", "פתוח"), deep) }
         switch state {
         case .ready: return (t("Ready", "מוכן"), green)
         case .fresh: return (t("New", "חדש"), slate)
@@ -341,7 +342,7 @@ private struct ProfileCard: View {
                 } else {
                     Button { desk.open(p) } label: {
                         Label(t("Open", "פתיחה"), systemImage: "arrow.up.forward.app.fill").frame(maxWidth: .infinity)
-                    }.buttonStyle(.borderedProminent).tint(Color(red: 0.01, green: 0.42, blue: 0.38)).disabled(!canOpen)
+                    }.buttonStyle(.borderedProminent).tint(deep).disabled(!canOpen)
                 }
                 Menu {
                     Button(t("Edit", "עריכה"), systemImage: "pencil", action: edit).disabled(mine)
@@ -419,7 +420,7 @@ private struct Editor: View {
                 Spacer()
                 Button(t("Cancel", "ביטול")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(t("Save", "שמירה")) { save() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-                    .tint(Color(red: 0.01, green: 0.42, blue: 0.38)).disabled(name.isEmpty || !urlOk)
+                    .tint(deep).disabled(name.isEmpty || !urlOk)
             }.controlSize(.large)
         }
         .padding(24).frame(width: 540).background(canvas).foregroundStyle(ink)
@@ -448,7 +449,7 @@ private struct RemoteCard: View {
     private var busy: Bool { net.busy.contains(computer.ip + "/" + p.id) }
     private var chip: (String, Color) {
         if busy { return (t("Working", "בביצוע"), amber) }
-        if p.open { return (t("Open", "פתוח"), ocean) }
+        if p.open { return (t("Open", "פתוח"), deep) }
         switch p.state {
         case "ready": return (t("Ready", "מוכן"), green)
         case "new": return (t("New", "חדש"), slate)
@@ -465,7 +466,7 @@ private struct RemoteCard: View {
             Button { net.act(p.open ? "close" : "open", p, on: computer) } label: {
                 Image(systemName: p.open ? "xmark" : "arrow.up.forward.app.fill").frame(width: 22)
             }
-            .buttonStyle(.borderedProminent).tint(p.open ? red : Color(red: 0.01, green: 0.42, blue: 0.38)).controlSize(.large)
+            .buttonStyle(.borderedProminent).tint(p.open ? red : deep).controlSize(.large)
             .disabled(busy || !(p.open || p.state == "ready" || p.state == "new"))
             .accessibilityLabel(p.open ? t("Close", "סגירה") : t("Open", "פתיחה"))
         }
@@ -568,7 +569,7 @@ struct Home: View {
                 } label: { Label(idleName(desk.settings.idleMinutes), systemImage: "timer") }
                     .fixedSize().disabled(desk.session != nil).help(t("Close when idle", "סגירה אחרי חוסר פעילות"))
                 Button { editing = Editing(profile: nil) } label: { Label(t("New profile", "פרופיל חדש"), systemImage: "plus") }
-                    .keyboardShortcut("n").buttonStyle(.borderedProminent).tint(Color(red: 0.01, green: 0.42, blue: 0.38))
+                    .keyboardShortcut("n").buttonStyle(.borderedProminent).tint(deep)
             }.controlSize(.large).padding(.bottom, 16)
 
             if let s = desk.session { strip(s) }
@@ -654,6 +655,12 @@ struct BurrowApp: App {
     }
 }
 
+/// Off screen, but drawn the way a window in front looks.
+private final class ActiveWindow: NSWindow {
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+}
+
 @main enum Main {
     @MainActor static func main() {
         if CommandLine.arguments.contains("--self-test") { exit(Tests.unit()) }
@@ -682,13 +689,17 @@ struct BurrowApp: App {
                 RemoteProfile(id: "books", title: t("Bookkeeping", "הנהלת חשבונות"), state: "ready", open: false, icon: "book", color: "pink"),
             ]),
         ])
-        let size = NSSize(width: 860, height: 800)
-        let view = NSHostingView(rootView: Home().frame(width: size.width, height: size.height))
-        let window = NSWindow(contentRect: NSRect(origin: .init(x: -5000, y: -5000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        let part = ProcessInfo.processInfo.environment["BURROW_VIEW"]
+        let size = part == nil ? NSSize(width: 860, height: 650) : part == "agents" ? NSSize(width: 600, height: 420) : NSSize(width: 540, height: 560)
+        let root = part == "agents" ? AnyView(Agents()) : part == "editor" ? AnyView(Editor(desk: Desk.shared, original: Desk.shared.settings.profiles[0])) : AnyView(Home())
+        let view = NSHostingView(rootView: root.frame(width: size.width, height: size.height, alignment: .top))
+        let window = ActiveWindow(contentRect: NSRect(origin: .init(x: -5000, y: -5000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(1.5))
-        guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2, bitsPerSample: 8, samplesPerPixel: 4,
+                                            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { exit(1) }
+        bitmap.size = size
         view.cacheDisplay(in: view.bounds, to: bitmap)
         do { try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file)) } catch { exit(1) }
         exit(0)

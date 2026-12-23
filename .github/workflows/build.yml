@@ -33,6 +33,7 @@ jobs:
           BURROW_LANG=en "$app" --shot shots/mac.png
           BURROW_LANG=he "$app" --shot shots/mac-he.png
           BURROW_LANG=he BURROW_THEME=dark "$app" --shot shots/mac-he-dark.png
+          for view in agents editor; do BURROW_VIEW=$view BURROW_LANG=he "$app" --shot shots/mac-$view.png; done
       - run: go test ./...
         working-directory: agent
         env: { BURROW_LIVE: "1", BURROW_HEADLESS: "1" }
