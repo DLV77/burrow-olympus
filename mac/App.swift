@@ -199,7 +199,7 @@ struct RemoteProfile: Decodable, Identifiable, Equatable {
     let icon: String?, color: String?
 }
 struct Computer: Decodable, Identifiable, Equatable {
-    let name: String, os: String, ip: String, online: Bool, burrow: Bool, profiles: [RemoteProfile]
+    let name: String, os: String, ip: String, online: Bool, burrow: Bool, silent: Bool?, profiles: [RemoteProfile]
     var id: String { ip }
 }
 struct Tailnet: Decodable { let connected: Bool, problem: String?, name: String?, computers: [Computer] }
@@ -480,7 +480,8 @@ private struct ComputerSection: View {
     @ObservedObject var net: Net
     private var chip: (String, Color) {
         if !c.online { return (t("Off", "כבוי"), slate) }
-        return c.burrow ? (t("Connected", "מחובר"), green) : (t("Not sharing", "לא משתף"), amber)
+        if c.burrow { return (t("Connected", "מחובר"), green) }
+        return (c.silent == true ? t("No answer", "אין תשובה") : t("Not sharing", "לא משתף"), amber)
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -684,7 +685,7 @@ private final class ActiveWindow: NSWindow {
         Desk.shared.settings.share = true
         Desk.shared.states = ["shop": .ready, "mail": .elsewhere, "video": .ready, "design": .fresh]
         Net.shared.tailnet = Tailnet(connected: true, problem: nil, name: "studio-mac", computers: [
-            Computer(name: "office-pc", os: "windows", ip: "100.64.0.2", online: true, burrow: true, profiles: [
+            Computer(name: "office-pc", os: "windows", ip: "100.64.0.2", online: true, burrow: true, silent: false, profiles: [
                 RemoteProfile(id: "research", title: t("Research", "מחקר"), state: "in use", open: true, icon: "search", color: "green"),
                 RemoteProfile(id: "books", title: t("Bookkeeping", "הנהלת חשבונות"), state: "ready", open: false, icon: "book", color: "pink"),
             ]),

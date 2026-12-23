@@ -721,7 +721,7 @@ class Desk : Form {
             string name = S(pc, "name"), ip = S(pc, "ip"), os = S(pc, "os");
             bool online = B(pc, "online"), burrow = B(pc, "burrow");
             Heading(os == "macOS" ? "\uE7F8" : os == "windows" ? "\uE7F4" : "\uE977", name,
-                !online ? Look.T("Off", "כבוי") : burrow ? Look.T("Connected", "מחובר") : Look.T("Not sharing", "לא משתף"), !online ? Look.Slate : burrow ? Look.Green : Look.Amber, y, w, 16);
+                !online ? Look.T("Off", "כבוי") : burrow ? Look.T("Connected", "מחובר") : B(pc, "silent") ? Look.T("No answer", "אין תשובה") : Look.T("Not sharing", "לא משתף"), !online ? Look.Slate : burrow ? Look.Green : Look.Amber, y, w, 16);
             y += Look.P(40);
             int n = 0;
             foreach (object p in L(pc, "profiles")) { Theirs(p, ip, name, (n % cols) * (cw + gap), y + (n / cols) * Look.P(78), cw); n++; }

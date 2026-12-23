@@ -21,6 +21,7 @@ type Computer struct {
 	IP       string          `json:"ip"`
 	Online   bool            `json:"online"`
 	Burrow   bool            `json:"burrow"` // answered and lets us in
+	Silent   bool            `json:"silent"` // no answer at all: a firewall on either side, or sharing is off
 	Profiles []RemoteProfile `json:"profiles"`
 }
 
@@ -35,6 +36,8 @@ type Network struct {
 // Straight to the address, never through a system proxy.
 var remote = &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 4 * time.Second}).DialContext}}
 
+var errSilent = errors.New("the other computer did not answer; check that sharing is on there and that no firewall here holds back burrow")
+
 func call(ip, method, path string, body any, wait time.Duration, out any) error {
 	raw, _ := json.Marshal(body)
 	r, err := http.NewRequest(method, "http://"+net.JoinHostPort(ip, strconv.Itoa(sharePort))+path, bytes.NewReader(raw))
@@ -46,7 +49,11 @@ func call(ip, method, path string, body any, wait time.Duration, out any) error 
 	c.Timeout = wait
 	resp, err := c.Do(r)
 	if err != nil {
-		return errors.New("the other computer did not answer; is sharing on there?")
+		var slow net.Error
+		if errors.As(err, &slow) && slow.Timeout() {
+			return errSilent
+		}
+		return errors.New("the other computer is not sharing")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusOK {
@@ -82,7 +89,9 @@ func lookAround(store Store) Network {
 		go func(c *Computer) {
 			defer wg.Done()
 			var got struct{ Profiles []RemoteProfile }
-			if call(c.IP, "GET", "/v1/profiles", nil, 6*time.Second, &got) == nil {
+			if err := call(c.IP, "GET", "/v1/profiles", nil, 6*time.Second, &got); err != nil {
+				c.Silent = errors.Is(err, errSilent)
+			} else {
 				c.Burrow = true
 				if got.Profiles != nil {
 					c.Profiles = got.Profiles

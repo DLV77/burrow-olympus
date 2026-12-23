@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -156,6 +157,21 @@ func TestDoor(t *testing.T) {
 		t.Error("automation off must stay closed:", code, body)
 	}
 }
+
+func TestAnswers(t *testing.T) {
+	old := remote
+	defer func() { remote = old }()
+	for cause, silent := range map[error]bool{os.ErrDeadlineExceeded: true, syscall.ECONNREFUSED: false} {
+		remote = &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) { return nil, cause })}
+		if err := call("127.0.0.1", "GET", "/", nil, time.Second, nil); err == nil || errors.Is(err, errSilent) != silent {
+			t.Errorf("%v: %v", cause, err)
+		}
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func talk(t *testing.T, store Store, lines ...string) []map[string]any {
 	t.Helper()

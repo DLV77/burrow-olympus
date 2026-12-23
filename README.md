@@ -53,6 +53,8 @@ burrow run shop --on office-pc -- node task.js
 
 Install Tailscale and Burrow Olympus on each one, signed in to Tailscale as the same person, and turn on **Share this computer** where the profiles are. The computers find each other. Sharing keeps working when the app is closed, and starts again when you sign in.
 
+**No answer** beside a computer means that sharing is off there, or that a firewall on either side holds Burrow back. Programs such as LuLu and Little Snitch ask once about every new program: allow `burrow`.
+
 An automation profile that no agent has been connected to for the idle time closes by itself. One you opened from another computer yourself stays open until you close it.
 
 ## Security
