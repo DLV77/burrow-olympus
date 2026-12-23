@@ -20,6 +20,8 @@ Download from [Releases](../../releases):
 | Mac (14 or newer, Apple silicon and Intel) | `Burrow-Olympus-mac.zip` → move the app to Applications |
 | Windows 10 / 11 | `Burrow-Olympus-windows.zip` → unpack both files to one folder, run `BurrowOlympus.exe` |
 
+![On Windows](docs/windows.png)
+
 You need Google Chrome. The builds are not signed with a paid certificate, so the first start needs one approval: on a Mac, *System Settings → Privacy & Security → Open Anyway*; on Windows, *More info → Run anyway*. If you prefer, [build it yourself](#build).
 
 ## AI agents
