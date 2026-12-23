@@ -419,8 +419,8 @@ private struct Editor: View {
                 Text(original == nil ? t("New profile", "פרופיל חדש") : t("Edit profile", "עריכת פרופיל")).font(.title2.bold())
             }
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 12) {
-                GridRow { Text(t("Name", "שם")); TextField("", text: $title) }
-                GridRow { Text(t("Group", "קבוצה")); TextField("", text: $group) }
+                GridRow { Text(t("Name", "שם")); words($title) }
+                GridRow { Text(t("Group", "קבוצה")); words($group) }
                 GridRow {
                     Text(t("Start page", "דף פתיחה"))
                     TextField("", text: $url, prompt: Text(verbatim: "example.com")).environment(\.layoutDirection, .leftToRight)
@@ -446,7 +446,7 @@ private struct Editor: View {
                     }
                 }
                 GridRow { Text(t("Automation", "אוטומציה")); Toggle(isOn: $auto) { EmptyView() }.toggleStyle(Switch()).accessibilityLabel(t("Automation", "אוטומציה")) }
-            }.textFieldStyle(.roundedBorder).multilineTextAlignment(.leading)
+            }.textFieldStyle(.roundedBorder)
             HStack {
                 Spacer()
                 Button(t("Cancel", "ביטול")) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.soft)
@@ -461,6 +461,11 @@ private struct Editor: View {
             title = p.title; group = p.group ?? ""; url = p.startUrl ?? ""
             icon = p.icon ?? "globe"; color = p.color ?? "teal"; auto = p.port != nil
         }
+    }
+
+    /// Right in Hebrew on every macOS: what .leading means in a mirrored window has changed between versions.
+    private func words(_ value: Binding<String>) -> some View {
+        TextField("", text: value).multilineTextAlignment(hebrew ? .trailing : .leading).environment(\.layoutDirection, .leftToRight)
     }
 
     private func save() {
