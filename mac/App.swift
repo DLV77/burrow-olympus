@@ -277,6 +277,37 @@ private struct Chip: View {
     }
 }
 
+/// The same solid button whether the window is in front or not.
+private struct Solid: ButtonStyle {
+    var fill = ink.opacity(0.08), text = ink
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.body.weight(.semibold)).lineLimit(1).foregroundStyle(text)
+            .padding(.horizontal, 14).frame(minHeight: 34)
+            .background(fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle()).opacity(enabled ? configuration.isPressed ? 0.75 : 1 : 0.4)
+    }
+}
+extension ButtonStyle where Self == Solid {
+    fileprivate static func solid(_ color: Color) -> Solid { Solid(fill: color, text: .white) }
+    fileprivate static var soft: Solid { Solid() }
+}
+
+private struct Switch: ToggleStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 10) {
+            configuration.label
+            Button { configuration.isOn.toggle() } label: {
+                Capsule().fill(configuration.isOn ? deep : ink.opacity(0.25)).frame(width: 44, height: 26)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) { Circle().fill(.white).padding(3) }
+            }.buttonStyle(.plain)
+        }
+        .opacity(enabled ? 1 : 0.5).animation(.easeOut(duration: 0.15), value: configuration.isOn)
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
+}
+
 private struct Tile: View {
     let icon: String?, color: String?
     var size: CGFloat = 46
@@ -338,11 +369,11 @@ private struct ProfileCard: View {
                 if mine {
                     Button { desk.close() } label: {
                         Label(t("Close", "סגירה"), systemImage: "xmark").frame(maxWidth: .infinity)
-                    }.buttonStyle(.borderedProminent).tint(red).disabled(desk.closing)
+                    }.buttonStyle(.solid(red)).disabled(desk.closing)
                 } else {
                     Button { desk.open(p) } label: {
                         Label(t("Open", "פתיחה"), systemImage: "arrow.up.forward.app.fill").frame(maxWidth: .infinity)
-                    }.buttonStyle(.borderedProminent).tint(deep).disabled(!canOpen)
+                    }.buttonStyle(.solid(deep)).disabled(!canOpen)
                 }
                 Menu {
                     Button(t("Edit", "עריכה"), systemImage: "pencil", action: edit).disabled(mine)
@@ -358,8 +389,8 @@ private struct ProfileCard: View {
                     Divider()
                     Button(t("Remove from list", "הסרה מהרשימה"), systemImage: "minus.circle") { desk.forget(p) }.disabled(mine)
                 } label: { Image(systemName: "ellipsis") }
-                    .menuIndicator(.hidden).fixedSize().accessibilityLabel(t("More", "עוד"))
-            }.controlSize(.large)
+                    .menuStyle(.button).buttonStyle(.soft).menuIndicator(.hidden).fixedSize().accessibilityLabel(t("More", "עוד"))
+            }
         }
         .padding(18).background(card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(mine ? ocean : .clear, lineWidth: 2))
@@ -414,14 +445,14 @@ private struct Editor: View {
                         }
                     }
                 }
-                GridRow { Text(t("Automation", "אוטומציה")); Toggle("", isOn: $auto).toggleStyle(.switch).labelsHidden() }
-            }.textFieldStyle(.roundedBorder)
+                GridRow { Text(t("Automation", "אוטומציה")); Toggle(isOn: $auto) { EmptyView() }.toggleStyle(Switch()).accessibilityLabel(t("Automation", "אוטומציה")) }
+            }.textFieldStyle(.roundedBorder).multilineTextAlignment(.leading)
             HStack {
                 Spacer()
-                Button(t("Cancel", "ביטול")) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(t("Save", "שמירה")) { save() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-                    .tint(deep).disabled(name.isEmpty || !urlOk)
-            }.controlSize(.large)
+                Button(t("Cancel", "ביטול")) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.soft)
+                Button(t("Save", "שמירה")) { save() }.keyboardShortcut(.defaultAction).buttonStyle(.solid(deep))
+                    .disabled(name.isEmpty || !urlOk)
+            }
         }
         .padding(24).frame(width: 540).background(canvas).foregroundStyle(ink)
         .environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight)
@@ -466,7 +497,7 @@ private struct RemoteCard: View {
             Button { net.act(p.open ? "close" : "open", p, on: computer) } label: {
                 Image(systemName: p.open ? "xmark" : "arrow.up.forward.app.fill").frame(width: 22)
             }
-            .buttonStyle(.borderedProminent).tint(p.open ? red : deep).controlSize(.large)
+            .buttonStyle(.solid(p.open ? red : deep))
             .disabled(busy || !(p.open || p.state == "ready" || p.state == "new"))
             .accessibilityLabel(p.open ? t("Close", "סגירה") : t("Open", "פתיחה"))
         }
@@ -516,7 +547,7 @@ private struct Agents: View {
             HStack {
                 Label(t("AI agents", "סוכני AI"), systemImage: "sparkles").font(.title2.bold())
                 Spacer()
-                Button(t("Done", "סיום")) { dismiss() }.keyboardShortcut(.cancelAction).controlSize(.large)
+                Button(t("Done", "סיום")) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.soft)
             }
             ForEach(rows, id: \.name) { r in
                 HStack(spacing: 12) {
@@ -532,8 +563,8 @@ private struct Agents: View {
                         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(r.text, forType: .string); copied = r.name
                     } label: {
                         Label(copied == r.name ? t("Copied", "הועתק") : t("Copy", "העתקה"), systemImage: copied == r.name ? "checkmark" : "doc.on.doc")
-                    }.controlSize(.large)
-                }.padding(12).background(card, in: RoundedRectangle(cornerRadius: 14))
+                    }.buttonStyle(.soft)
+                }.padding(12).background(card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
         .padding(24).frame(width: 600).background(canvas).foregroundStyle(ink)
@@ -560,7 +591,7 @@ struct Home: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
                 Text(verbatim: "Burrow Olympus").font(.title.bold())
                 Spacer()
-                Button { agents = true } label: { Label(t("AI agents", "סוכני AI"), systemImage: "sparkles") }
+                Button { agents = true } label: { Label(t("AI agents", "סוכני AI"), systemImage: "sparkles") }.buttonStyle(.soft)
                 Menu {
                     ForEach([5, 10, 30, 60, 0], id: \.self) { m in
                         Button { desk.setIdle(m) } label: {
@@ -568,10 +599,10 @@ struct Home: View {
                         }
                     }
                 } label: { Label(idleName(desk.settings.idleMinutes), systemImage: "timer") }
-                    .fixedSize().disabled(desk.session != nil).help(t("Close when idle", "סגירה אחרי חוסר פעילות"))
+                    .menuStyle(.button).buttonStyle(.soft).menuIndicator(.hidden).fixedSize().disabled(desk.session != nil).help(t("Close when idle", "סגירה אחרי חוסר פעילות"))
                 Button { editing = Editing(profile: nil) } label: { Label(t("New profile", "פרופיל חדש"), systemImage: "plus") }
-                    .keyboardShortcut("n").buttonStyle(.borderedProminent).tint(deep)
-            }.controlSize(.large).padding(.bottom, 16)
+                    .keyboardShortcut("n").buttonStyle(.solid(deep))
+            }.padding(.bottom, 16)
 
             if let s = desk.session { strip(s) }
             if let problem = desk.problem {
@@ -622,7 +653,7 @@ struct Home: View {
             Spacer()
             if net.busy.contains("share") { ProgressView().controlSize(.small) }
             Toggle(t("Share this computer", "שיתוף המחשב הזה"), isOn: Binding(get: { desk.settings.share ?? false }, set: { net.share($0) }))
-                .toggleStyle(.switch).disabled(net.busy.contains("share") || (!n.connected && desk.settings.share != true))
+                .toggleStyle(Switch()).disabled(net.busy.contains("share") || (!n.connected && desk.settings.share != true))
         }.padding(.top, 6)
         ForEach(n.computers) { c in ComputerSection(c: c, net: net) }
     }
@@ -640,7 +671,7 @@ struct Home: View {
             if desk.up, desk.remaining != nil, !desk.closing {
                 Text(desk.clockText).font(.title2.monospacedDigit().bold()).environment(\.layoutDirection, .leftToRight)
                     .accessibilityLabel(t("Closes in", "נסגר בעוד"))
-                Button(t("Keep open", "להשאיר פתוח")) { desk.keepOpen() }.controlSize(.large)
+                Button(t("Keep open", "להשאיר פתוח")) { desk.keepOpen() }.buttonStyle(desk.warning ? Solid(fill: .white, text: red) : .soft)
             }
         }
         .padding(12).foregroundStyle(desk.warning ? .white : ink)
@@ -654,12 +685,6 @@ struct BurrowApp: App {
     var body: some Scene {
         Window("Burrow Olympus", id: "desk") { Home() }.defaultSize(width: 860, height: 640).windowResizability(.contentMinSize)
     }
-}
-
-/// Off screen, but drawn the way a window in front looks.
-private final class ActiveWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var isMainWindow: Bool { true }
 }
 
 @main enum Main {
@@ -691,10 +716,10 @@ private final class ActiveWindow: NSWindow {
             ]),
         ])
         let part = ProcessInfo.processInfo.environment["BURROW_VIEW"]
-        let size = part == nil ? NSSize(width: 860, height: 650) : part == "agents" ? NSSize(width: 600, height: 420) : NSSize(width: 540, height: 560)
+        let size = part == nil ? NSSize(width: 860, height: 668) : part == "agents" ? NSSize(width: 600, height: 380) : NSSize(width: 540, height: 372)
         let root = part == "agents" ? AnyView(Agents()) : part == "editor" ? AnyView(Editor(desk: Desk.shared, original: Desk.shared.settings.profiles[0])) : AnyView(Home())
         let view = NSHostingView(rootView: root.frame(width: size.width, height: size.height, alignment: .top))
-        let window = ActiveWindow(contentRect: NSRect(origin: .init(x: -5000, y: -5000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(origin: .init(x: -5000, y: -5000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(1.5))
